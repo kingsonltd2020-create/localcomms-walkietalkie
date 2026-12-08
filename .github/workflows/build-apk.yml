@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Universal Android APK
 
 on:
   push:
@@ -24,10 +24,17 @@ jobs:
         with:
           gradle-version: wrapper
 
-      - name: Build Debug APK
+      - name: Force Universal Compatibility (minSdk 24 & remove testOnly)
         run: |
           PROJECT_DIR=$(find . -maxdepth 3 -name "settings.gradle*" -exec dirname {} \; | head -n 1)
-          echo "Found Android project in: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          sed -i 's/minSdk = [0-9]*/minSdk = 24/g' app/build.gradle* || true
+          sed -i 's/minSdk [0-9]*/minSdk 24/g' app/build.gradle* || true
+          sed -i 's/android:testOnly="true"/android:testOnly="false"/g' app/src/main/AndroidManifest.xml || true
+
+      - name: Build Signed Universal APK
+        run: |
+          PROJECT_DIR=$(find . -maxdepth 3 -name "settings.gradle*" -exec dirname {} \; | head -n 1)
           cd "$PROJECT_DIR"
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
@@ -35,11 +42,14 @@ jobs:
           else
             gradle assembleDebug --stacktrace
           fi
+          APK_FILE=$(find . -path "*/build/outputs/apk/debug/*.apk" | head -n 1)
+          keytool -genkeypair -v -keystore universal.keystore -alias localcomms -keyalg RSA -keysize 2048 -validity 10000 -storepass android123 -keypass android123 -dname "CN=LocalComms, OU=Mobile, O=LocalComms, L=Lagos, ST=Lagos, C=NG"
+          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -n 1)/zipalign -v -p 4 "$APK_FILE" LocalComms-aligned.apk
+          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -n 1)/apksigner sign --ks universal.keystore --ks-pass pass:android123 --key-pass pass:android123 --v1-signing-enabled true --v2-signing-enabled true --out LocalComms-Universal.apk LocalComms-aligned.apk
 
-      - name: Upload APK for Download
+      - name: Upload Universal APK
         uses: actions/upload-artifact@v4
         with:
-          name: LocalComms-APK
-          path: "**/build/outputs/apk/debug/*.apk"
+          name: LocalComms-Universal-APK
+          path: "**/LocalComms-Universal.apk"
           if-no-files-found: error
-
