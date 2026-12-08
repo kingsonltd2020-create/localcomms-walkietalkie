@@ -44,18 +44,20 @@ jobs:
           sed -i 's|@android:drawable/ic_btn_speak_now|@drawable/ic_launcher_radio|g' app/src/main/AndroidManifest.xml
           find . -name "build.gradle.kts" -exec sed -i -E 's/minSdk\s*=\s*[0-9]+/minSdk = 24/g' {} + || true
           find . -name "build.gradle.kts" -exec sed -i -E 's/targetSdk\s*=\s*[0-9]+/targetSdk = 34/g' {} + || true
+          find . -name "build.gradle.kts" -exec sed -i 's/isMinifyEnabled = true/isMinifyEnabled = false/g' {} + || true
+          find . -name "build.gradle.kts" -exec sed -i 's/isShrinkResources = true/isShrinkResources = false/g' {} + || true
 
-      - name: Build & Sign Universal APK
+      - name: Build & Sign Universal Release APK
         run: |
           PROJECT_DIR=$(find . -maxdepth 4 -name "settings.gradle*" -exec dirname {} \; | head -n 1)
           cd "$PROJECT_DIR"
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
-            ./gradlew assembleDebug --stacktrace
+            ./gradlew assembleRelease --stacktrace
           else
-            gradle assembleDebug --stacktrace
+            gradle assembleRelease --stacktrace
           fi
-          RAW_APK=$(find . -path "*/build/outputs/apk/debug/*.apk" | head -n 1)
+          RAW_APK=$(find . -path "*/build/outputs/apk/release/*.apk" | head -n 1)
           keytool -genkeypair -v -keystore "$GITHUB_WORKSPACE/universal.keystore" -alias localcomms -keyalg RSA -keysize 2048 -validity 10000 -storepass android123 -keypass android123 -dname "CN=LocalComms, OU=Mobile, O=LocalComms, L=Lagos, ST=Lagos, C=NG"
           ZIPALIGN=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name "zipalign" | sort -V | tail -n 1)
           APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name "apksigner" | sort -V | tail -n 1)
