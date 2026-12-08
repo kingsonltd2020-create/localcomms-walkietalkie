@@ -1,0 +1,6 @@
+{
+  "name": "LocalComms",
+  "description": "Offline Android Walkie-Talkie app in Kotlin, Jetpack Compose, and Material 3 using local Wi-Fi/Hotspot UDP audio.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
