@@ -24,17 +24,14 @@ jobs:
         with:
           gradle-version: wrapper
 
-      - name: Force Universal Compatibility (minSdk 24 & remove testOnly)
+      - name: Set minSdk to 24 Safely
         run: |
-          PROJECT_DIR=$(find . -maxdepth 3 -name "settings.gradle*" -exec dirname {} \; | head -n 1)
-          cd "$PROJECT_DIR"
-          sed -i 's/minSdk = [0-9]*/minSdk = 24/g' app/build.gradle* || true
-          sed -i 's/minSdk [0-9]*/minSdk 24/g' app/build.gradle* || true
-          sed -i 's/android:testOnly="true"/android:testOnly="false"/g' app/src/main/AndroidManifest.xml || true
+          find . -name "build.gradle.kts" -exec sed -i -E 's/minSdk\s*=\s*[0-9]+/minSdk = 24/g' {} + || true
+          find . -name "build.gradle" -exec sed -i -E 's/minSdk\s+[0-9]+/minSdk 24/g' {} + || true
 
-      - name: Build Signed Universal APK
+      - name: Build & Sign Universal APK
         run: |
-          PROJECT_DIR=$(find . -maxdepth 3 -name "settings.gradle*" -exec dirname {} \; | head -n 1)
+          PROJECT_DIR=$(find . -maxdepth 4 -name "settings.gradle*" -exec dirname {} \; | head -n 1)
           cd "$PROJECT_DIR"
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
@@ -43,9 +40,11 @@ jobs:
             gradle assembleDebug --stacktrace
           fi
           APK_FILE=$(find . -path "*/build/outputs/apk/debug/*.apk" | head -n 1)
+          ZIPALIGN=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name "zipalign" | sort -V | tail -n 1)
+          APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name "apksigner" | sort -V | tail -n 1)
           keytool -genkeypair -v -keystore universal.keystore -alias localcomms -keyalg RSA -keysize 2048 -validity 10000 -storepass android123 -keypass android123 -dname "CN=LocalComms, OU=Mobile, O=LocalComms, L=Lagos, ST=Lagos, C=NG"
-          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -n 1)/zipalign -v -p 4 "$APK_FILE" LocalComms-aligned.apk
-          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -n 1)/apksigner sign --ks universal.keystore --ks-pass pass:android123 --key-pass pass:android123 --v1-signing-enabled true --v2-signing-enabled true --out LocalComms-Universal.apk LocalComms-aligned.apk
+          "$ZIPALIGN" -v -p 4 "$APK_FILE" LocalComms-aligned.apk
+          "$APKSIGNER" sign --ks universal.keystore --ks-pass pass:android123 --key-pass pass:android123 --v1-signing-enabled true --v2-signing-enabled true --out LocalComms-Universal.apk LocalComms-aligned.apk
 
       - name: Upload Universal APK
         uses: actions/upload-artifact@v4
