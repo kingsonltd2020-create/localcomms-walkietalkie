@@ -28,7 +28,9 @@ jobs:
         run: |
           PROJECT_DIR=$(find . -maxdepth 4 -name "settings.gradle*" -exec dirname {} \; | head -n 1)
           cd "$PROJECT_DIR"
-          sed -i 's|xmlns:android="[^"]*"|xmlns:android="http://android.com"|g' app/src/main/AndroidManifest.xml
+          NS="http://android.com"
+          sed -i "s|xmlns:android=\"[^\"]*\"|xmlns:android=\"$NS\"|g" app/src/main/AndroidManifest.xml
+          sed -i "s|xmlns:android=\"[^\"]*\"|xmlns:android=\"$NS\"|g" app/src/main/res/drawable/ic_launcher_radio.xml || true
           find . -name "build.gradle.kts" -exec sed -i -E 's/minSdk\s*=\s*[0-9]+/minSdk = 24/g' {} + || true
           find . -name "build.gradle.kts" -exec sed -i -E 's/targetSdk\s*=\s*[0-9]+/targetSdk = 34/g' {} + || true
           find . -name "build.gradle.kts" -exec sed -i 's/isMinifyEnabled = true/isMinifyEnabled = false/g' {} + || true
